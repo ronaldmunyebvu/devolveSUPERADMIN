@@ -166,7 +166,7 @@ export default function DashboardPage() {
               </p>
               {locked && (
                 <p className="mt-2 text-xs font-semibold text-brand-700 uppercase">
-                  Reason: {access.reason === 'deactivated' ? 'Deactivated by superadmin' : 'Monthly window expired'}
+                  Reason: {access.reason === 'deactivated' ? 'Deactivated by superadmin' : '30-day access window expired'}
                 </p>
               )}
               <div className="mt-5 h-2 w-full overflow-hidden rounded-full bg-ink-100">
@@ -213,7 +213,7 @@ export default function DashboardPage() {
         <div className="grid gap-5 lg:grid-cols-3">
           <Panel
             title="Approve / renew access"
-            subtitle="Unlocks the ERP immediately. Defaults to 30 days from now."
+            subtitle="Unlocks the ERP immediately. Sets start to now and expires 30 days from approval."
             icon={ShieldCheck}
           >
             <Field label="Approve until (optional)">
@@ -278,7 +278,7 @@ export default function DashboardPage() {
 
           <Panel
             title="Restart access window"
-            subtitle="Counts a fresh one-month window from the selected start date."
+            subtitle="Counts a fresh 30-day window from the selected start date."
             icon={CalendarClock}
           >
             <Field label="Start date">

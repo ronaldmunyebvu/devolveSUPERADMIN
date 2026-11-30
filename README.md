@@ -7,9 +7,9 @@ Control panel that approves, renews and deactivates access to the main Devolve E
 ## Access rule
 
 - Access started **23 November 2026**.
-- One month later (**23 December 2026**) the ERP locks automatically.
+- It expires **30 days later** (23 December 2026) and the ERP locks automatically.
 - The lock screen tells users: **"Please contact the superadmin for approval. Call +263788031274 or +263715484082."**
-- The superadmin can also deactivate the system immediately, approve/renew (defaults to 30 days from approval, or an explicit date), or restart the one-month window from any start date.
+- The superadmin can deactivate the system immediately. Approving unlocks it, sets the start date to the approval date, and expires 30 days later (or on a custom date). Restart creates a fresh 30-day window from a chosen start date.
 - Every decision is written to `superadmin_actions`.
 
 ## Setup
@@ -37,7 +37,7 @@ This is **one Vercel project** — the React app and the `/api/*` function deplo
 | `SUPERADMIN_PASSWORD_HASH` | scrypt hash from `npm run hash-password "your-password"` |
 | `SUPERADMIN_CONTACTS` | `+263788031274,+263715484082` |
 | `ACCESS_STARTED_AT` | `2026-11-23` |
-| `ACCESS_MONTHS` | `1` |
+| `ACCESS_DAYS` | Optional; defaults to `30` |
 
 The access tables and the 23 November 2026 seed row are created automatically on the first API request, so `npm run db:setup` is only needed for local setup.
 
@@ -50,6 +50,6 @@ All requests are `POST /api/superadmin` with `{ action, ...payload }` and a sign
 | `session` | Current sign-in, access state and decision history |
 | `login` / `logout` | Superadmin session |
 | `status` | Refresh access state and history |
-| `approve` | Unlock now, expires in 30 days or `until` (YYYY-MM-DD) |
+| `approve` | Unlock now, start = approval time, expires in 30 days or `until` (YYYY-MM-DD) |
 | `deactivate` | Lock now |
-| `restart` | New one-month window from `startedAt` (YYYY-MM-DD) |
+| `restart` | New 30-day window from `startedAt` (YYYY-MM-DD) |

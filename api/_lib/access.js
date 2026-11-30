@@ -6,7 +6,7 @@
 import { one, query } from './db.js'
 
 export const DEFAULT_STARTED_AT = '2026-11-23'
-export const DEFAULT_MONTHS = 1
+export const ACCESS_DAYS = 30
 
 export const CONTACTS = (process.env.SUPERADMIN_CONTACTS || '+263788031274,+263715484082')
   .split(',')
@@ -47,15 +47,14 @@ export async function ensureSchema() {
     ready = (async () => {
       for (const statement of SCHEMA) await query(statement)
       const startedAt = startOfDay(process.env.ACCESS_STARTED_AT || DEFAULT_STARTED_AT)
-      const months = Number(process.env.ACCESS_MONTHS || DEFAULT_MONTHS)
       await query(
         `INSERT INTO system_access (scope, status, started_at, expires_at, notes)
          VALUES ('global', 'active', $1, $2, $3)
          ON CONFLICT (scope) DO NOTHING`,
         [
           startedAt.toISOString(),
-          addMonths(startedAt, Number.isFinite(months) && months > 0 ? months : DEFAULT_MONTHS).toISOString(),
-          'Started 23 November 2026. One month of access before superadmin approval is required.',
+          addDays(startedAt, ACCESS_DAYS).toISOString(),
+          'Started 23 November 2026. 30 days of access before superadmin approval is required.',
         ],
       )
     })()
@@ -72,17 +71,10 @@ export function startOfDay(value) {
   return new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()))
 }
 
-export function addMonths(value, months) {
+export function addDays(value, days) {
   const date = new Date(value)
-  const day = date.getUTCDate()
-  const shifted = new Date(date)
-  shifted.setUTCDate(1)
-  shifted.setUTCMonth(shifted.getUTCMonth() + months)
-  const lastDay = new Date(
-    Date.UTC(shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, 0),
-  ).getUTCDate()
-  shifted.setUTCDate(Math.min(day, lastDay))
-  return shifted
+  date.setUTCDate(date.getUTCDate() + days)
+  return date
 }
 
 function present(row) {
@@ -150,20 +142,23 @@ function requireFuture(value, label) {
 
 export async function approve({ until, note, actor }) {
   await ensureSchema()
+  const startedAt = new Date()
   const expiresAt = until
     ? requireFuture(until, 'The approval end date')
-    : new Date(Date.now() + 30 * 86_400_000)
+    : addDays(startedAt, ACCESS_DAYS)
   const row = await one(
     `UPDATE system_access
-     SET status = 'active', expires_at = $1::timestamptz, approved_by = $2, approved_at = now(),
-         deactivated_by = NULL, deactivated_at = NULL, notes = $3, updated_at = now()
+     SET status = 'active', started_at = $1::timestamptz, expires_at = $2::timestamptz,
+         approved_by = $3, approved_at = now(),
+         deactivated_by = NULL, deactivated_at = NULL, notes = $4, updated_at = now()
      WHERE scope = 'global'
      RETURNING *`,
-    [expiresAt.toISOString(), actor, note ?? null],
+    [startedAt.toISOString(), expiresAt.toISOString(), actor, note ?? null],
   )
   await record('approved', actor, note, {
+    startedAt: startedAt.toISOString(),
     expiresAt: expiresAt.toISOString(),
-    grantedDays: Math.round((expiresAt.getTime() - Date.now()) / 86_400_000),
+    grantedDays: ACCESS_DAYS,
   })
   return present(row)
 }
@@ -185,8 +180,7 @@ export async function deactivate({ note, actor }) {
 export async function restart({ startedAt, note, actor }) {
   await ensureSchema()
   const start = startOfDay(startedAt || DEFAULT_STARTED_AT)
-  const months = Number(process.env.ACCESS_MONTHS || DEFAULT_MONTHS)
-  const expiresAt = addMonths(start, Number.isFinite(months) && months > 0 ? months : DEFAULT_MONTHS)
+  const expiresAt = addDays(start, ACCESS_DAYS)
   const row = await one(
     `UPDATE system_access
      SET status = 'active', started_at = $1::timestamptz, expires_at = $2::timestamptz,
@@ -199,6 +193,7 @@ export async function restart({ startedAt, note, actor }) {
   await record('restarted', actor, note, {
     startedAt: start.toISOString(),
     expiresAt: expiresAt.toISOString(),
+    grantedDays: ACCESS_DAYS,
   })
   return present(row)
 }
