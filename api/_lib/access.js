@@ -155,11 +155,11 @@ export async function approve({ until, note, actor }) {
     : new Date(Date.now() + 30 * 86_400_000)
   const row = await one(
     `UPDATE system_access
-     SET status = 'active', expires_at = $2, approved_by = $3, approved_at = now(),
-         deactivated_by = NULL, deactivated_at = NULL, notes = $4, updated_at = now()
+     SET status = 'active', expires_at = $1::timestamptz, approved_by = $2, approved_at = now(),
+         deactivated_by = NULL, deactivated_at = NULL, notes = $3, updated_at = now()
      WHERE scope = 'global'
      RETURNING *`,
-    [ 'global', expiresAt.toISOString(), actor, note ?? null ],
+    [expiresAt.toISOString(), actor, note ?? null],
   )
   await record('approved', actor, note, {
     expiresAt: expiresAt.toISOString(),
@@ -172,11 +172,11 @@ export async function deactivate({ note, actor }) {
   await ensureSchema()
   const row = await one(
     `UPDATE system_access
-     SET status = 'deactivated', deactivated_by = $2, deactivated_at = now(),
-         notes = $3, updated_at = now()
+     SET status = 'deactivated', deactivated_by = $1, deactivated_at = now(),
+         notes = $2, updated_at = now()
      WHERE scope = 'global'
      RETURNING *`,
-    ['global', actor, note ?? null],
+    [actor, note ?? null],
   )
   await record('deactivated', actor, note, {})
   return present(row)
@@ -189,12 +189,12 @@ export async function restart({ startedAt, note, actor }) {
   const expiresAt = addMonths(start, Number.isFinite(months) && months > 0 ? months : DEFAULT_MONTHS)
   const row = await one(
     `UPDATE system_access
-     SET status = 'active', started_at = $2, expires_at = $3,
-         approved_by = $4, approved_at = now(),
-         deactivated_by = NULL, deactivated_at = NULL, notes = $5, updated_at = now()
+     SET status = 'active', started_at = $1::timestamptz, expires_at = $2::timestamptz,
+         approved_by = $3, approved_at = now(),
+         deactivated_by = NULL, deactivated_at = NULL, notes = $4, updated_at = now()
      WHERE scope = 'global'
      RETURNING *`,
-    ['global', start.toISOString(), expiresAt.toISOString(), actor, note ?? null],
+    [start.toISOString(), expiresAt.toISOString(), actor, note ?? null],
   )
   await record('restarted', actor, note, {
     startedAt: start.toISOString(),
